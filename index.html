@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>حافظتي — مبسط</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#064e3b">
+<style>
+body{margin:0;font-family:system-ui,Tahoma,sans-serif;background:#f3f6f4;color:#0f172a;padding-bottom:76px}
+header{position:sticky;top:0;background:#064e3b;color:#fff;padding:12px;display:flex;justify-content:space-between;align-items:center;z-index:10}
+nav{display:flex;gap:6px;overflow:auto;padding:8px 12px;background:#fff;border-bottom:1px solid #cbd5e1}
+nav button{padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#0f172a;white-space:nowrap}
+nav button.active{background:#065f46;color:#fff;border-color:#065f46}
+main{max-width:760px;margin:12px auto;padding:0 12px}
+.box{background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:12px;margin-bottom:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+input,select,textarea,button{font-family:inherit;font-size:14px;padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;box-sizing:border-box}
+button{background:#065f46;color:#fff;border:0;font-weight:700;cursor:pointer}
+button.gray{background:#e2e8f0;color:#0f172a}
+button.red{background:#b91c1c;color:#fff}
+.card{border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-top:8px;background:#f8fafc}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.grid img,.grid video{width:100%;height:120px;object-fit:cover;border-radius:8px;background:#000}
+.panel{display:none}.panel.active{display:block}
+#bar{position:fixed;bottom:0;left:0;right:0;background:#064e3b;color:#fff;padding:10px 12px;display:none;gap:8px;align-items:center;z-index:10}
+.done{text-decoration:line-through;opacity:.6}
+small{color:#64748b}
+</style>
+</head>
+<body>
+<header><strong>حافظتي</strong>
+<div><button class="gray" onclick="exportData()">حفظ نسخة</button>
+<label class="gray" style="padding:8px 10px;border-radius:8px;cursor:pointer;font-weight:700">استيراد<input type="file" accept=".json" hidden onchange="importData(this)"></label></div>
+</header>
+
+<nav>
+<button class="active" onclick="tab('quran',this)">القرآن</button>
+<button onclick="tab('media',this)">الوسائط</button>
+<button onclick="tab('lang',this)">اللغات</button>
+<button onclick="tab('tasks',this)">المهام</button>
+</nav>
+
+<main>
+<section id="quran" class="panel active">
+<div class="box">
+<div class="row">
+<input id="surahIn" list="surahList" placeholder="رقم أو اسم السورة (مثلاً 56 أو الواقعة)" style="flex:1">
+<datalist id="surahList"></datalist>
+<select id="reciter">
+<option value="https://server10.mp3quran.net/minsh/">المنشاوي مرتل</option>
+<option value="https://server11.mp3quran.net/minsh_mjwd/">المنشاوي مجود</option>
+<option value="https://server7.mp3quran.net/basit/">عبد الباسط مرتل</option>
+<option value="https://server8.mp3quran.net/afs/">العفاسي</option>
+</select>
+<button onclick="loadSurah()">تشغيل وحفظ</button>
+</div>
+<div id="lastSurah"></div>
+<hr>
+<div class="row"><input id="noteTitle" placeholder="عنوان ملاحظة" style="flex:1"><button class="gray" onclick="addNote()">حفظ نص</button></div>
+<textarea id="noteBody" rows="3" placeholder="اكتب نصاً..." style="width:100%"></textarea>
+</div>
+<div id="notesList"></div>
+</section>
+
+<section id="media" class="panel"><div class="box">
+<div class="row">
+<select id="secType" onchange="renderMedia()"><option value="images">صور</option><option value="video">فيديو</option><option value="audio">صوت</option></select>
+<input type="file" id="mediaFiles" multiple onchange="saveFiles(this)">
+<button onclick="toggleRec()" id="recBtn">تسجيل صوت</button>
+</div>
+<div id="mediaGrid" class="grid"></div>
+</div></section>
+
+<section id="lang" class="panel"><div class="box">
+<div class="row">
+<input id="phraseIn" placeholder="جملة إنجليزية أو فارسية" style="flex:1">
+<input id="phraseMean" placeholder="المعنى" style="flex:1">
+<select id="phraseLang"><option value="en-US">EN</option><option value="fa-IR">FA</option><option value="ar-SA">AR</option></select>
+<button onclick="addPhrase()">نطق وحفظ</button>
+</div>
+<div id="phrasesList"></div>
+</div></section>
+
+<section id="tasks" class="panel"><div class="box">
+<div class="row"><input id="taskIn" placeholder="مهمة" style="flex:1"><input id="taskTime" type="time"><button onclick="addTask()">إضافة</button></div>
+<div id="tasksList"></div>
+</div></section>
+</main>
+
+<div id="bar"><button onclick="toggleAudio()" id="playBtn">إيقاف مؤقت</button><span id="barTitle" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span><button class="red" onclick="stopAudio()">إيقاف</button></div>
+<audio id="player"></audio>
+
+<script>
+const SURAHS=["الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس","هود","يوسف","الرعد","إبراهيم","الحجر","النحل","الإسراء","الكهف","مريم","طه","الأنبياء","الحج","المؤمنون","النور","الفرقان","الشعراء","النمل","القصص","العنكبوت","الروم","لقمان","السجدة","الأحزاب","سبأ","فاطر","يس","الصافات","ص","الزمر","غافر","فصلت","الشورى","الزخرف","الدخان","الجاثية","الأحقاف","محمد","الفتح","الحجرات","ق","الذاريات","الطور","النجم","القمر","الرحمن","الواقعة","الحديد","المجادلة","الحشر","الممتحنة","الصف","الجمعة","المنافقون","التغابن","الطلاق","التحريم","الملك","القلم","الحاقة","المعارج","نوح","الجن","المزمل","المدثر","القيامة","الإنسان","المرسلات","النبأ","النازعات","عبس","التكوير","الانفطار","المطففين","الانشقاق","البروج","الطارق","الأعلى","الغاشية","الفجر","البلد","الشمس","الليل","الضحى","الشرح","التين","العلق","القدر","البينة","الزلزلة","العاديات","القارعة","التكاثر","العصر","الهمزة","الفيل","قريش","الماعون","الكوثر","الكافرون","النصر","المسد","الإخلاص","الفلق","الناس"];
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('hafizati_'+k))??d}catch{return d}},set(k,v){localStorage.setItem('hafizati_'+k,JSON.stringify(v))}};
+let notes=store.get('notes',[]), phrases=store.get('phrases',[]), tasks=store.get('tasks',[]), last=store.get('last',null);
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function tab(id,btn){document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));$(id).classList.add('active');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));btn.classList.add('active');if(id==='media')renderMedia();}
+
+/* القرآن */
+$('surahList').innerHTML=SURAHS.map((s,i)=>`<option value="${i+1} - ${s}">`).join('');
+function findSurah(v){v=v.trim();let n=parseInt(v);if(n>=1&&n<=114)return n;let i=SURAHS.findIndex(s=>s===v||v.includes(s));return i>=0?i+1:null}
+function playSurah(num,base){const url=base+String(num).padStart(3,'0')+'.mp3';const p=$('player');p.src=url;p.play();$('bar').style.display='flex';$('barTitle').textContent='سورة '+SURAHS[num-1];$('playBtn').textContent='إيقاف مؤقت';last={num,base};store.set('last',last);renderLast();}
+function loadSurah(){let n=findSurah($('surahIn').value);if(!n)return alert('اكتب رقم من 1 إلى 114 أو اسم سورة صحيح');playSurah(n,$('reciter').value);}
+function renderLast(){$('lastSurah').innerHTML=last?`<div class="card">آخر سورة: <b>${SURAHS[last.num-1]}</b> <button onclick="playSurah(${last.num},'${last.base}')">إعادة تشغيل</button></div>`:''}
+function toggleAudio(){const p=$('player');if(p.paused){p.play();$('playBtn').textContent='إيقاف مؤقت'}else{p.pause();$('playBtn').textContent='تشغيل'}}
+function stopAudio(){const p=$('player');p.pause();p.removeAttribute('src');$('bar').style.display='none'}
+
+/* الملاحظات */
+function addNote(){let t=$('noteTitle').value.trim(),b=$('noteBody').value.trim();if(!t&&!b)return;notes.unshift({id:Date.now(),t:t||'بدون عنوان',b});store.set('notes',notes);$('noteTitle').value=$('noteBody').value='';renderNotes();}
+function delNote(id){notes=notes.filter(x=>x.id!==id);store.set('notes',notes);renderNotes();}
+function renderNotes(){$('notesList').innerHTML=notes.map(n=>`<div class="card"><b>${esc(n.t)}</b><p style="white-space:pre-wrap">${esc(n.b)}</p><button class="red" onclick="delNote(${n.id})">حذف</button></div>`).join('')||'<small>لا ملاحظات بعد</small>'}
+
+/* الوسائط - IndexedDB */
+let db;const dbP=new Promise(res=>{let r=indexedDB.open('hafizati',1);r.onupgradeneeded=()=>r.result.createObjectStore('media',{keyPath:'id'});r.onsuccess=()=>{db=r.result;res()}});
+const tx=m=>db.transaction('media',m).objectStore('media');
+async function saveFiles(inp){await dbP;for(let f of inp.files){let type=f.type.startsWith('image')?'images':f.type.startsWith('video')?'video':'audio';tx('readwrite').put({id:Date.now()+Math.random(),name:f.name,type,blob:f});}inp.value='';setTimeout(renderMedia,300);}
+async function renderMedia(){await dbP;let type=$('secType').value;let req=tx('readonly').getAll();req.onsuccess=()=>{let items=req.result.filter(x=>x.type===type);$('mediaGrid').innerHTML=items.map(x=>{let u=URL.createObjectURL(x.blob);let el=type==='images'?`<img src="${u}">`:type==='video'?`<video src="${u}" controls></video>`:`<audio src="${u}" controls style="width:100%"></audio>`;return `<div class="card">${el}<div><small>${esc(x.name)}</small></div><button class="red" onclick="delMedia(${x.id})">حذف</button></div>`}).join('')||'<small>لا شيء هنا بعد</small>';};}
+async function delMedia(id){await dbP;tx('readwrite').delete(id);setTimeout(renderMedia,200);}
+
+/* التسجيل */
+let rec,chunks=[];
+async function toggleRec(){if(rec&&rec.state==='recording'){rec.stop();$('recBtn').textContent='تسجيل صوت';return;}
+try{let stream=await navigator.mediaDevices.getUserMedia({audio:true});rec=new MediaRecorder(stream);chunks=[];rec.ondataavailable=e=>chunks.push(e.data);
+rec.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());await dbP;tx('readwrite').put({id:Date.now(),name:'تسجيل '+new Date().toLocaleString('ar'),type:'audio',blob:new Blob(chunks,{type:rec.mimeType})});$('secType').value='audio';setTimeout(renderMedia,300);};
+rec.start();$('recBtn').textContent='إيقاف التسجيل ⏺';}catch{alert('اسمح باستخدام المايكروفون أولاً')}}
+
+/* اللغات */
+function speak(text,lang){let u=new SpeechSynthesisUtterance(text);u.lang=lang;speechSynthesis.speak(u);}
+function addPhrase(){let t=$('phraseIn').value.trim();if(!t)return;let p={id:Date.now(),t,m:$('phraseMean').value.trim(),lang:$('phraseLang').value};phrases.unshift(p);store.set('phrases',phrases);speak(t,p.lang);$('phraseIn').value=$('phraseMean').value='';renderPhrases();}
+function delPhrase(id){phrases=phrases.filter(x=>x.id!==id);store.set('phrases',phrases);renderPhrases();}
+function renderPhrases(){$('phrasesList').innerHTML=phrases.map(p=>`<div class="card"><b dir="auto">${esc(p.t)}</b> ${p.m?'- '+esc(p.m):''}<div style="margin-top:6px"><button onclick="speak('${esc(p.t).replace(/'/g,"\\'")}','${p.lang}')">🔊 نطق</button> <button class="red" onclick="delPhrase(${p.id})">حذف</button></div></div>`).join('')||'<small>لا جمل بعد</small>'}
+
+/* المهام */
+function addTask(){let t=$('taskIn').value.trim();if(!t)return;tasks.push({id:Date.now(),t,time:$('taskTime').value,done:false});store.set('tasks',tasks);$('taskIn').value='';renderTasks();if(Notification&&Notification.permission==='default')Notification.requestPermission();}
+function toggleTask(id){let x=tasks.find(t=>t.id===id);x.done=!x.done;store.set('tasks',tasks);renderTasks();}
+function delTask(id){tasks=tasks.filter(x=>x.id!==id);store.set('tasks',tasks);renderTasks();}
+function renderTasks(){$('tasksList').innerHTML=tasks.map(t=>`<div class="card"><label class="${t.done?'done':''}"><input type="checkbox" ${t.done?'checked':''} onchange="toggleTask(${t.id})"> ${esc(t.t)} ${t.time?'<small>'+t.time+'</small>':''}</label> <button class="red" onclick="delTask(${t.id})">حذف</button></div>`).join('')||'<small>لا مهام بعد</small>'}
+setInterval(()=>{let now=new Date(),hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+tasks.forEach(t=>{if(!t.done&&t.time===hm&&t.notified!==hm){t.notified=hm;store.set('tasks',tasks);alert('تذكير: '+t.t);if(Notification&&Notification.permission==='granted')new Notification('حافظتي',{body:t.t});}});},20000);
+
+/* نسخة احتياطية */
+function exportData(){let data={notes,phrases,tasks,last};let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='hafizati-backup.json';a.click();}
+function importData(inp){let f=inp.files[0];if(!f)return;f.text().then(txt=>{let d=JSON.parse(txt);notes=d.notes||[];phrases=d.phrases||[];tasks=d.tasks||[];last=d.last||null;store.set('notes',notes);store.set('phrases',phrases);store.set('tasks',tasks);store.set('last',last);renderAll();alert('تم الاستيراد');});}
+
+function renderAll(){renderLast();renderNotes();renderPhrases();renderTasks();}
+renderAll();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
